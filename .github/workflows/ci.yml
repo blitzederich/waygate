@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build & Test (macOS)
+    runs-on: macos-15
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Lint shell scripts & plists
+        run: |
+          set -euo pipefail
+          bash -n build.sh
+          bash -n Resources/gateway-core.sh
+          bash -n Resources/device-setup.sh
+          bash -n Resources/public-ip-probe.sh
+          sh -n Resources/askpass.sh
+          bash -n tests/run-tests.sh
+          bash -n tests/device-test.sh
+          bash -n tests/public-ip-probe-test.sh
+          bash -n tests/setup-test.sh
+          bash -n tests/fake-ssh.sh
+          plutil -lint Info.plist
+          for f in Resources/*.lproj/Localizable.strings; do
+            plutil -lint "$f"
+          done
+
+      - name: Check localization (4 languages)
+        run: python3 tools/l10n.py --check
+
+      - name: Build Universal app (arm64 + x86_64)
+        run: ./build.sh --universal
+
+      - name: Run full test suite
+        run: ./tests/run-tests.sh

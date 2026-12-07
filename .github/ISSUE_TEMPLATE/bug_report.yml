@@ -1,0 +1,43 @@
+name: Bug Report
+description: Report a bug, VPN/device routing issue, or crash in Waygate
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time to report a problem! Any details you can share help make Waygate better for everyone.
+
+  - type: input
+    id: version
+    attributes:
+      label: Waygate & macOS version
+      description: Tip — open **About Waygate** and click the version pill to copy this automatically.
+      placeholder: "Waygate 1.0.0-beta.1 (1) · macOS 15.x (arm64)"
+    validations:
+      required: true
+
+  - type: input
+    id: vpn
+    attributes:
+      label: VPN client / client device (optional)
+      placeholder: "e.g., WireGuard / OpenVPN Connect / Tailscale; client: Ubuntu 24.04 or iPhone"
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A short, clear description of the issue and steps to reproduce it.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log lines or screenshots (optional)
+      description: You can open the log via **Open Log** in Waygate (`/var/log/waygate.log`). Please redact any private IPs or hostnames if needed.
+      render: text

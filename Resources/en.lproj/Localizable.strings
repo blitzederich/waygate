@@ -1,0 +1,457 @@
+/* Waygate localization (en) */
+
+"about.button" = "About";
+"about.copied" = "Copied";
+"about.copyVersionHelp" = "Click to copy app and macOS version for bug reports";
+"about.dedication" = "With love — to people everywhere, and to those we hold dear.";
+"about.emailHelp" = "Send an email — I'm always happy to reply";
+"about.github" = "GitHub";
+"about.menuItem" = "About Waygate";
+"about.releases" = "Releases";
+"about.reportIssue" = "Report an Issue";
+"about.tagline" = "Turn your Mac into a smart LAN & VPN gateway";
+// l10n-params: version
+"about.version" = "Version %@";
+
+"app.language" = "Language";
+"app.languageSystem" = "System Default";
+
+"common.add" = "Add";
+"common.cancel" = "Cancel";
+"common.cannotCheck" = "cannot check";
+"common.checking" = "checking…";
+"common.close" = "Close";
+"common.connectViaThisMac" = "Connect via This Mac";
+"common.copy" = "Copy";
+"common.done" = "Done";
+"common.internetOffline" = "offline";
+"common.internetOnline" = "online";
+"common.ipAddress" = "IP Address";
+"common.localIp" = "Local IP";
+"common.macAddress" = "MAC address";
+"common.name" = "Name";
+"common.off" = "Off";
+"common.offForAll" = "Off for all";
+"common.quoted" = "\"%@\"";
+"common.restoreDirectInternet" = "Restore Direct Internet";
+"common.router" = "Router";
+"common.routerGateway" = "Router (Gateway)";
+"common.starting" = "Starting…";
+"common.stopping" = "Stopping…";
+"common.subnetMask" = "Subnet Mask";
+"common.thisMac" = "This Mac";
+"common.turnOnWaygate" = "Turn On Waygate";
+"common.unknown" = "unknown";
+"common.unnamed" = "Unnamed";
+
+"detail.copyNamed" = "Copy %@";
+"detail.deviceNetworkSettings" = "Device Network Settings";
+"detail.deviceNetworkSettingsHint" = "Enter these values in the device's Wi-Fi settings (Manual IP and Manual DNS). Traffic will then route through this Mac.";
+"detail.setupGuide" = "Setup Guide";
+
+"device.addByIpLocalAddress" = "Local IP address";
+"device.addByIpSshHint" = "SSH username is only needed for Linux computers. For iPhone, iPad, Apple TV, PS5, or Windows leave it blank — ready-to-copy gateway settings will appear on the device's page.";
+"device.addByIpSshUsernameLabel" = "SSH username (optional)";
+"device.addByIpSshUsernamePlaceholder" = "Linux / SSH only";
+"device.addByIpSubtitle" = "Nothing will be modified on the computer — it's only added to the list";
+"device.addByIpTitle" = "Add Computer by IP";
+"device.addIpPlaceholder" = "e.g. %@";
+"device.configureRoutingLabel" = "Configure routing on the computer";
+"device.connectViaMacEllipsis" = "Connect via Mac…";
+"device.connectViaMacHelp" = "Configure this computer to route internet through this Mac";
+"device.detailsAddedManually" = "This computer was added to the list without automatic setup.";
+"device.detailsManualGateway" = "Configured via manual gateway. To restore direct internet, switch IP back to Automatic (DHCP) on the device.";
+"device.detailsViaApp" = "This computer was configured by the app — direct router internet can be restored in one click.";
+"device.errorAddFailed" = "Failed to add computer";
+"device.errorAlreadyInList" = "This device is already in the list.";
+"device.errorConnectFailed" = "Failed to connect computer";
+"device.errorInvalidUsername" = "Invalid username.";
+"device.errorRestoreFailed" = "Failed to restore direct internet";
+"device.modeAddedManually" = "added manually";
+"device.modeConfiguredByApp" = "configured by app";
+"device.modeManualGateway" = "manual gateway";
+"device.publicIpAddress" = "Public IP address";
+"device.refreshPublicIpHelp" = "Refresh this computer's public IP address";
+"device.removeConfirmTitle" = "Remove \"%@\" from list?";
+"device.removeFromList" = "Remove from List";
+"device.removeFromListEllipsis" = "Remove from List…";
+"device.removeManualBody" = "The app will forget this computer and stop forwarding its traffic. If it's still configured to use this Mac, it may stay offline until restored or re-added via \"Add Computer\" in the sidebar.";
+"device.removeOnly" = "Remove Only";
+"device.removeOnlyHelp" = "Remove from list without changing the computer's settings — it may lose internet access";
+"device.removeViaAppBody" = "The app will forget this computer. Restoring direct internet first switches it back to your router. Removing it without rollback leaves it pointing to this Mac, so it may lose internet access.";
+"device.rerunSetup" = "Re-run Setup…";
+"device.rerunSetupHelp" = "Configure routing through this Mac again";
+"device.restoreDirectEllipsis" = "Restore Direct Internet…";
+"device.restoreDirectHelp" = "Restore direct internet access through your router";
+"device.restoreInternetFirst" = "Restore Internet First";
+"device.sectionConnection" = "Connection";
+"device.sectionDetails" = "Details";
+"device.setupInProgress" = "Setup is currently running for this computer.";
+"device.statusChecking" = "Checking…";
+"device.statusOffLower" = "off";
+"device.statusOffline" = "Offline";
+"device.statusOfflineLower" = "offline";
+"device.statusOnline" = "Online";
+"device.statusOnlineLower" = "online";
+"device.toggleOffHelp" = "Off: this device has no internet access (router bypass is blocked).";
+"device.toggleOnHelp" = "On: this device routes internet through this Mac.";
+"device.username" = "Username";
+"device.viaThisMac" = "Via This Mac";
+
+"devices.errorGatewayOff" = "Gateway on this Mac is currently off. Turn it on (button below or the switch under \"This Mac\"), then click \"Connect\" again — otherwise setup will roll back.";
+"devices.errorInvalidIp" = "Invalid computer IP address.";
+"devices.errorListCorrupted" = "Could not read the device list file — saved as devices.json.broken and started fresh.";
+"devices.errorMacOwnIp" = "This is this Mac's own address.";
+"devices.errorNeedLocalIp" = "Enter a local network IP address, e.g. 192.168.1.20.";
+"devices.errorNoLocalNetwork" = "This Mac is not connected to a local network.";
+"devices.errorOutsideLocalNetwork" = "Address is outside this Mac's local network (%@).";
+"devices.errorRouterIp" = "This is your router's address.";
+"devices.errorSaveFailed" = "Could not save the device list.";
+"devices.errorSaveFailedAtPath" = "Could not save the device list (%@).";
+"devices.policyRevertedNoInternet" = "The computer could not reach the internet through the selected networks. Reverted to \"Same as Mac\".";
+"devices.policyRevertedUnavailable" = "None of the selected networks are available. Reverted to \"Same as Mac\".";
+"devices.policySavedOffline" = "Selection saved. It will be verified once Waygate is turned on.";
+"devices.policyVerifyNoTools" = "Cannot check public IP on this computer (no curl, wget, or python3), which does not mean it is offline. Network selection kept.";
+"devices.policyVerifySshFailed" = "Could not connect via SSH to verify internet access. Network selection kept.";
+"devices.routeSameAsMac" = "same as Mac";
+"devices.routeViaSuffix" = " — via \"%@\"";
+
+"empty.body" = "Saved devices appear under \"My Computers\". Other LAN devices appear below — click \"Scan Network\" if yours isn't listed.";
+"empty.scanNetwork" = "Scan Network";
+"empty.title" = "Select a computer on the left";
+
+"found.addAlreadyConfigured" = "Add (Already Configured)";
+"found.addAlreadyConfiguredHelp" = "Add this computer to the list without changing its settings.";
+"found.addAndOpenGuide" = "Add & Open Guide…";
+"found.addAndOpenGuideHelp" = "Add this device to the list and open the step-by-step setup guide";
+"found.addressCannotAdd" = "This address cannot be added to the list.";
+"found.connectViaThisMacHelp" = "Route this computer through this Mac. Nothing changes until you confirm.";
+"found.manualSetupNote" = "Add this device to the list so this Mac routes its traffic — a step-by-step setup guide for iPhone, iPad, Android, Windows, and consoles will open right away.";
+"found.remoteLoginSsh" = "Remote login (SSH)";
+"found.routerCannotAdd" = "This is your local network router and cannot be added as a client.";
+"found.sectionInfo" = "Device Info";
+"found.sectionSetup" = "Setup";
+"found.setupGuideEllipsis" = "Setup Guide…";
+"found.sshAvailable" = "Available";
+"found.sshSetupNote" = "Settings on the computer will change only after you confirm on the next step.";
+"found.sshUnavailable" = "Unavailable";
+"found.statusManualSetup" = "Manual setup";
+"found.statusReadyToConnect" = "Ready to connect";
+
+"gateway.adminPrompt" = "Waygate needs administrator privileges to share this Mac's internet connection with your devices.";
+"gateway.cancelled" = "Cancelled.";
+"gateway.descBlockedNoVpn" = "VPN disconnected on this Mac, so device internet is blocked to prevent bypassing VPN.";
+"gateway.descError" = "Gateway service is not responding. Open the log or restart.";
+"gateway.descOff" = "Devices are not currently routing through this Mac";
+"gateway.descRunningDirect" = "No VPN on this Mac: devices share the same internet connection as this Mac.";
+"gateway.descRunningVpn" = "Devices are accessing the internet through this Mac's VPN";
+"gateway.descStarting" = "Starting gateway on this Mac. Administrator password may be required.";
+"gateway.descStopping" = "Turning off gateway on this Mac";
+"gateway.descUnprotectedNoVpn" = "VPN is not connected on this Mac. Devices are accessing the internet directly without VPN.";
+"gateway.diagCoreHeader" = "\n— service process:\n";
+"gateway.diagLaunchHeader" = "\n— launch:\n";
+// l10n-params: path
+"gateway.diagNoOutput" = "\nNo launch output (%@ was not created): the administrator command did not run.";
+"gateway.errorInvalidPid" = "Could not start: invalid application PID.";
+"gateway.errorLaunchAtLogin" = "Could not update launch at login: %@";
+"gateway.errorMissingScript" = "App bundle is missing gateway-core.sh — rebuild with build.sh";
+// l10n-params: scriptPath
+"gateway.errorTurnOffTimeout" = "Could not stop Waygate within 10 s. Check the log. Emergency cleanup: sudo bash '%@' cleanup";
+"gateway.errorTurnOnCheckLog" = "Could not turn on Waygate — open the log for details.";
+"gateway.errorTurnOnDetails" = "Could not turn on Waygate: %@";
+"gateway.errorTurnOnGeneric" = "Could not turn on Waygate.";
+"gateway.loginItemsHint" = "Allow in System Settings → General → Login Items.";
+"gateway.stateBlockedNoVpn" = "No VPN — devices are offline";
+"gateway.stateError" = "Something went wrong";
+"gateway.stateOff" = "Waygate is off";
+"gateway.stateRunningDirect" = "Running directly";
+"gateway.stateRunningVpn" = "Running via VPN";
+"gateway.stateStarting" = "Starting…";
+"gateway.stateUnprotectedNoVpn" = "No VPN — devices are unprotected";
+"gateway.stateWaitingLan" = "Waiting for local network…";
+"gateway.vpnConnected" = "connected";
+"gateway.vpnDisconnectedBlocked" = "disconnected — device internet blocked";
+"gateway.vpnDisconnectedDirect" = "disconnected — devices routing without VPN";
+"gateway.vpnNoneUnused" = "none (not used)";
+
+// l10n-params: ip, gw, mask, dns
+"guide.android.ipDesc" = "Expand Advanced options → IP settings → Static and enter:\n• IP address: %1$@\n• Gateway: %2$@\n• Network prefix length: 24 (mask %3$@)\n• DNS 1: %4$@";
+"guide.android.ipTitle" = "Switch IP settings to Static";
+"guide.android.openDesc" = "Settings → Network & internet → Wi-Fi → tap the gear icon next to your network → Edit (pencil icon).";
+"guide.android.openTitle" = "Open current Wi-Fi network settings";
+"guide.android.rollbackHint" = "To restore direct router Wi-Fi: switch IP settings back to DHCP in the network properties.";
+"guide.android.saveDesc" = "Tap Save. All Android traffic will now route through this Mac and its selected VPN.";
+"guide.android.saveTitle" = "Save settings";
+"guide.console.doneDesc" = "Save and run the connection test — traffic will now route through this Mac and its VPN.";
+"guide.console.doneTitle" = "Confirm and test connection";
+// l10n-params: ip, mask, gw, dns
+"guide.console.ipDesc" = "Choose Manual and enter:\n• IP Address: %1$@\n• Subnet Mask: %2$@\n• Default Gateway (Router): %3$@\n• Primary DNS: %4$@";
+"guide.console.ipTitle" = "Enter settings manually";
+"guide.console.openDesc" = "On PS5 / Xbox / Apple TV go to Settings → Network → current connection → Configure IP / Advanced Settings.";
+"guide.console.openTitle" = "Open advanced network settings";
+"guide.console.rollbackHint" = "To restore direct internet: switch IP and DNS back to Automatic (DHCP).";
+"guide.gatewayOffWarning" = "Gateway on this Mac is currently off — turn it on so this device can reach the internet.";
+// l10n-params: dns
+"guide.ios.dnsDesc" = "Back in the network details, tap Configure DNS → Manual, remove the router's DNS entry, add %@, and tap Save.";
+"guide.ios.dnsTitle" = "Set Configure DNS to Manual";
+"guide.ios.doneDesc" = "Open ifconfig.me in Safari to confirm it shows this Mac's (or VPN's) public IP. You can now switch VPN/networks right from this app.";
+"guide.ios.doneTitle" = "Done — verify connection";
+// l10n-params: ip, mask, gw
+"guide.ios.ipDesc" = "Scroll to Configure IP → choose Manual and enter:\n• IP Address: %1$@\n• Subnet Mask: %2$@\n• Router: %3$@\nThen tap Save in the top-right corner.";
+"guide.ios.ipTitle" = "Set Configure IP to Manual";
+"guide.ios.openDesc" = "Settings → Wi-Fi → tap the blue (i) button next to your current network.";
+"guide.ios.openTitle" = "Open Wi-Fi details on iPhone / iPad";
+"guide.ios.rollbackHint" = "To restore direct router Wi-Fi: Settings → Wi-Fi → (i) → Configure IP → Automatic and Configure DNS → Automatic.";
+"guide.platformConsole" = "PS5 / TV";
+"guide.sheetTitle" = "How to Connect \"%@\"";
+"guide.stepByStep" = "Step-by-Step Instructions";
+"guide.thisMacIpPlaceholder" = "this Mac's IP";
+"guide.valuesToEnter" = "Values to Enter";
+// l10n-params: ip, mask, gw, dns
+"guide.windows.ipDesc" = "Next to IP assignment click Edit → Manual → turn on IPv4 and enter:\n• IP address: %1$@\n• Subnet mask: %2$@\n• Gateway: %3$@\n• Preferred DNS: %4$@";
+"guide.windows.ipTitle" = "Set IP assignment to Manual";
+"guide.windows.openDesc" = "Settings → Network & internet → Wi-Fi (or Ethernet) → connection properties.";
+"guide.windows.openTitle" = "Open network properties in Windows";
+"guide.windows.rollbackHint" = "To restore direct internet: switch IP assignment back to Automatic (DHCP).";
+"guide.windows.saveDesc" = "Click Save. Windows will start routing internet traffic through this Mac.";
+"guide.windows.saveTitle" = "Save changes";
+
+"main.activeInternetRoute" = "Active internet route";
+"main.allComputers" = "All computers";
+"main.allComputersHelp" = "Turn internet via this Mac on or off for all listed computers at once. When off, they have no internet access.";
+"main.allDevicesOffBanner" = "Gateway routing is turned off for all computers — enable the ones you need in the sidebar.";
+"main.networkInterfaces" = "Network interfaces";
+"main.openLog" = "Open Log";
+"main.quitApp" = "Quit App";
+"main.quitAppHelp" = "Quit the app — gateway routing will stop.";
+"main.sectionSettings" = "Settings";
+"main.sectionStatus" = "Status";
+"main.settingAutoStart" = "Start gateway when app opens";
+"main.settingAutoStartHelp" = "Starts the gateway automatically when the app opens (prompts for administrator password once).";
+"main.settingAutoStartSubtitle" = "Automatically enable routing for active computers on launch";
+"main.settingKeepInMenuBar" = "Keep running in menu bar";
+"main.settingKeepInMenuBarSubtitle" = "Closing the window minimizes Waygate to the menu bar instead of stopping the gateway";
+"main.settingKillSwitch" = "Block internet if VPN drops";
+"main.settingKillSwitchHelp" = "Blocks internet for devices while VPN is disconnected so traffic cannot leak.";
+"main.settingKillSwitchSubtitle" = "Prevents devices from bypassing VPN (except those with custom allowed networks)";
+"main.settingLanguage" = "Interface language";
+"main.settingOpenAtLogin" = "Open at login";
+"main.settingsKeepOpenNote" = "Routing through this Mac works only while this app is open. Closing the window or quitting disconnects managed computers.";
+"main.settingsMenuBarNote" = "Closing the window keeps Waygate running in the menu bar. Quitting the app disconnects managed computers.";
+"main.statusBlockedNoVpn" = "Blocked · No VPN";
+"main.statusDirectNoVpn" = "Direct · No VPN";
+"main.statusNotResponding" = "Not responding";
+"main.statusRunning" = "Running";
+"main.statusRunningVpn" = "Running · VPN";
+"main.terminal" = "Terminal";
+// l10n-params: user, ip
+"main.terminalHelp" = "Open SSH terminal: ssh %1$@@%2$@";
+"main.vpnOnThisMac" = "VPN on this Mac";
+
+"menubar.noDevices" = "No devices added yet";
+"menubar.openWaygate" = "Open Waygate";
+"menubar.quitWaygate" = "Quit Waygate";
+
+"network.bypassAllow" = "Allow";
+// l10n-params: network, device
+"network.bypassBody" = "This Mac is currently using a VPN. Allowing \"%1$@\" lets %2$@ route directly through it whenever allowed VPNs are unavailable or disconnected. Its public IP will be your ISP's address without VPN protection.";
+"network.bypassNote" = "Other devices won't be affected. You can turn this switch off at any time.";
+"network.bypassTitle" = "Allow bypassing VPN?";
+"network.defaultBadge" = "Default";
+"network.detecting" = "Detecting networks…";
+"network.localNetwork" = "Local Network";
+// l10n-params: router
+"network.localNetworkSubtitle" = "Devices connect via this network · router %@";
+"network.noInternetNetworks" = "No internet-capable networks detected.";
+"network.noLocalNetwork" = "No local network connection — devices cannot connect to this Mac.";
+"network.notOnThisMac" = "not on this Mac";
+"network.policy.noneAvailable" = "None of the allowed networks are available — this device is currently offline.";
+"network.policy.noteGatewayOnly" = "Changes apply immediately on this Mac's gateway without an admin password.";
+"network.policy.noteWithVerify" = "Changes apply immediately without an admin password. After switching, the app verifies internet access from the device and reverts to \"Same as Mac\" if unreachable.";
+"network.policy.onlyEnabledNote" = "Only the enabled networks below are allowed (if none are up, the device stays offline)";
+"network.policy.routingCurrent" = "Currently routing via: %@.";
+// l10n-params: network, ip
+"network.policy.routingVerified" = "Routing via: %1$@. Verified from device: public IP %2$@";
+"network.policy.sameAsMac" = "Same as Mac (any network)";
+"network.policy.sameAsMacDesc" = "Routes through whichever network this Mac uses";
+"network.policy.sameAsMacDescVia" = "Routes through whichever network this Mac uses — currently \"%@\"";
+"network.policy.title" = "Allowed Networks";
+"network.policy.toggleHelp" = "When on, the device follows this Mac's active route (including VPN). Turn off to pick specific networks.";
+"network.policy.verifying" = "Verifying internet access from device…";
+"network.route.defaultRoute" = "currently the Mac's default route";
+"network.route.managedDevices" = "managed devices connect via this network";
+"network.route.noDefaultGateway" = "no default gateway — cannot route internet";
+// l10n-params: count, routes
+"network.route.nonDefaultRoutes" = "not the default route; handles %1$d route(s): %2$@";
+"network.route.privateOnly" = "private network routes only";
+"network.sectionThisMacNetworks" = "This Mac's Networks";
+"network.sectionThisMacNetworksNote" = "Names come from macOS Network settings. You can pick allowed networks individually on each device's page.";
+"network.stateConnected" = "connected";
+"network.stateDisconnected" = "disconnected";
+// l10n-params: iface
+"network.unknownTunnel" = "Unknown tunnel %@";
+
+"setup.actionCheckComputer" = "Check Computer";
+"setup.actionConnect" = "Connect";
+"setup.actionReenterPassword" = "Re-enter Password";
+"setup.alreadyRoutingHint" = "This computer is already routing via this Mac — re-running setup is safe.";
+// l10n-params: user
+"setup.authHintKeyNeedsSudo" = "SSH key login as %@ succeeded, but a password is needed to change network settings.";
+// l10n-params: user
+"setup.authHintKeyNoPassword" = "Signed in with SSH key as %@ — no password needed.";
+"setup.blockerCannotReachMac" = "This computer cannot reach this Mac on the local network — setup cannot proceed.";
+"setup.blockerNoMatchingProfile" = "Could not find a matching local network profile. Nothing was changed on the computer.";
+"setup.blockerNoResponse" = "The computer did not respond to the check.";
+"setup.blockerUnsupportedNetwork" = "This computer cannot be configured automatically: its networking is not managed by NetworkManager. Nothing was changed on the computer.";
+"setup.checkingConnection" = "Checking connection to computer…";
+"setup.checkingSettings" = "Connecting and inspecting network settings…";
+"setup.closeEarlyWarning" = "If you close the app before completion, the computer will restore direct internet automatically within minutes.";
+"setup.completed" = "Setup completed successfully.";
+"setup.doneApplied" = "Done. The computer is configured and added to \"My Computers\". Turn on \"Via This Mac\" to route its traffic through this Mac.";
+"setup.doneRolledBack" = "Direct internet via your router has been restored and the computer was removed from the list.";
+// l10n-params: title, detail
+"setup.errorApplyFailed" = "%1$@: %2$@ Rolling back changes.";
+// l10n-params: code, output
+"setup.errorComputerReply" = "\nComputer output (exit code %1$d): %2$@";
+// l10n-params: reason, tail
+"setup.errorConfirmFailed" = "Routing via this Mac could not be confirmed: %1$@. %2$@";
+"setup.errorConfirmNoConfirmation" = "the computer did not confirm routing through this Mac";
+"setup.errorConfirmProfileApply" = "could not apply network settings on the computer";
+// l10n-params: error
+"setup.errorConfirmProfileApplyDetail" = "could not modify the network profile on the computer: %@";
+// l10n-params: via, gw
+"setup.errorConfirmRouteWrong" = "default route goes through %1$@ instead of this Mac (%2$@)";
+// l10n-params: state
+"setup.errorConfirmState" = "state: %@";
+"setup.errorConfirmStateNoResponse" = "no response";
+// l10n-params: via
+"setup.errorConfirmVia" = "gateway %@";
+"setup.errorHostKeyChanged" = "A different computer appears to be at this address. Check your connection.";
+// l10n-params: title, expected, got
+"setup.errorInstallHashMismatch" = "%1$@: installed script SHA-256 mismatch (expected %2$@…, got %3$@)";
+"setup.errorInvalidParams" = "Invalid username, IP address, or SSH key.";
+"setup.errorKeyRejected" = "SSH key rejected. This Mac's key is not authorized on the computer or the username is incorrect.";
+// l10n-params: users
+"setup.errorKeyRejectedUsers" = "SSH key rejected for %@.";
+// l10n-params: user
+"setup.errorKeyRejectedUser" = "SSH key rejected for %@. This Mac's key is not authorized on the computer or the username is incorrect.";
+"setup.errorMissingAskpass" = "App bundle is missing askpass.sh — rebuild with build.sh";
+"setup.errorMissingDeviceScript" = "App bundle is missing device-setup.sh — rebuild with build.sh";
+"setup.errorMissingPubKey" = "Could not find this Mac's public SSH key. Create one with: ssh-keygen -t ed25519";
+// l10n-params: path
+"setup.errorMissingPubKeyAtPath" = "Could not find this Mac's public SSH key (%@). Create one with: ssh-keygen -t ed25519";
+"setup.errorNoLocalAddress" = "This Mac has no local network address — cannot configure the computer.";
+"setup.errorNotConfiguredByApp" = "This computer was not configured by Waygate — there is nothing to roll back automatically.";
+// l10n-params: timer
+"setup.errorRollbackAutoTail" = "Connection lost — the device will automatically revert its settings in %d s.";
+"setup.errorRollbackOkTail" = "Original settings were restored.";
+// l10n-params: detail
+"setup.errorRollbackUnreachable" = "Direct internet was restored, but the computer is not responding: %@";
+// l10n-params: code
+"setup.errorSshExitCode" = "ssh exited with code %d";
+"setup.errorSshPermissionDenied" = "Incorrect username or password (or password login is disabled on the computer).";
+"setup.errorSshTimeout" = "Cannot reach the computer (no response or timed out).";
+// l10n-params: detail
+"setup.errorSshUnreachable" = "Cannot reach the computer: %@";
+"setup.errorSudoNotAllowed" = "This user does not have administrator (sudo) privileges to change network settings. Sign in with a user in the sudo group.";
+"setup.errorSudoPasswordMissing" = "sudo requested a password, but none was provided (passwordless sudo is not configured). Enter the user's password and try again.";
+"setup.errorSudoPasswordNeeded" = "SSH key login succeeded, but this user needs a password to change network settings (passwordless sudo is not configured). Enter the user's password on this computer.";
+"setup.errorSudoPasswordWrong" = "Incorrect sudo password on the computer. Enter the remote computer's password, not your Mac password; check keyboard layout and Caps Lock (or verify sudo privileges).";
+// l10n-params: title
+"setup.errorUploadHashMismatch" = "%@: SHA-256 mismatch on the computer";
+"setup.introAdopt" = "This computer is already configured to route through this Mac. It will simply be added to the list without modifying its settings.";
+"setup.introRollback" = "This computer will go back to connecting directly through your router. If a password is needed, it's used once and never saved.";
+"setup.introSetup" = "This computer will route internet traffic through this Mac (and its VPN if active). First, I'll only inspect its settings — nothing changes until you confirm.";
+"setup.keepAppOpen" = "Keep the app open until finished…";
+"setup.modeAdoptTitle" = "Add to List";
+"setup.nothingChangedYet" = "Nothing is being changed on the computer yet.";
+"setup.passwordPlaceholder" = "Password";
+// l10n-params: user, ip
+"setup.passwordPrompt" = "Password for %1$@ on %2$@ (not Mac password)";
+"setup.review.backupPath" = "A backup of current settings is saved to /var/backups/waygate for one-click rollback.";
+"setup.review.bulletAutoRollback" = "If connectivity is lost after applying, the computer automatically rolls back within minutes.";
+"setup.review.bulletBackup" = "Current network settings are backed up so you can restore direct router access in one click.";
+"setup.review.bulletGatewayOff" = "While routing through this Mac is turned off, this computer will have no internet access.";
+"setup.review.bulletLocalIp" = "The computer's local LAN IP address will not change.";
+"setup.review.bulletTraffic" = "The computer will access the internet through this Mac (and its VPN if active).";
+"setup.review.filesUntouched" = "Personal files, drives, and private keys are never touched.";
+// l10n-params: gateway
+"setup.review.gatewayDetails" = "Default gateway will become %@ (this Mac), DNS set to 1.1.1.1 and 9.9.9.9, and IPv6 disabled. Consider reserving the computer's IP on your router.";
+"setup.review.hostsUnchanged" = "/etc/hosts on the computer is not modified.";
+"setup.review.profilesUpdated" = "Network profiles to be updated: %@.";
+// l10n-params: user
+"setup.review.sshKeyDetails" = "This Mac's SSH key will be authorized for %@ and /usr/local/sbin/waygate-setup will be installed.";
+"setup.review.technicalDetails" = "Technical details";
+"setup.review.whatWillChange" = "What will change";
+"setup.sshKey" = "SSH Key";
+// l10n-params: timer
+"setup.stepApply" = "Routing internet through this Mac (auto-reverts in %d s if connection drops)";
+"setup.stepBackup" = "Backing up current network settings";
+"setup.stepCheckSudo" = "Checking sudo password";
+"setup.stepCheckSudoTitle" = "Sudo password";
+"setup.stepConfirm" = "Confirming setup";
+"setup.stepInstall" = "Installing setup helper";
+"setup.stepInstallKey" = "Authorizing login from this Mac";
+"setup.stepPreflight" = "Inspecting computer (read-only)";
+"setup.stepRollback" = "Restoring direct internet via router";
+"setup.stepStatus" = "Checking that routing via Mac is active";
+"setup.stepUpload" = "Uploading setup helper";
+"setup.stepVerifyConnection" = "Waiting for and verifying connection to this Mac";
+"setup.stepVerifyKey" = "Verifying login from this Mac";
+"setup.stepVerifyRollback" = "Verify connection remains active";
+"setup.unknownError" = "Unknown error. Close this sheet and try again.";
+"setup.usernameAutoDetectFailed" = "Could not detect the username automatically — enter the account name on that computer.";
+"setup.usernameDetectFailedPrompt" = "Could not detect the username. Enter the username on this computer.";
+"setup.usernameLabel" = "Username on this computer";
+"setup.usernamePlaceholder" = "username on this computer";
+"setup.valueEmpty" = "empty";
+
+"sidebar.addComputer" = "Add Computer";
+"sidebar.addComputerHelp" = "Add a computer by IP address even if network scan didn't find it. Nothing on the computer will be changed.";
+"sidebar.addComputerSubtitle" = "by IP address";
+"sidebar.badgeManualSetup" = " · manual setup";
+"sidebar.badgeReadyToConnect" = " · ready to connect";
+"sidebar.badgeRouter" = " · network gateway";
+"sidebar.collapseSection" = "Collapse %@";
+"sidebar.copyIpAddress" = "Copy IP Address";
+"sidebar.deviceToggleOffHelp" = "Off: this computer has no internet access (router bypass is blocked).";
+"sidebar.deviceToggleOnHelp" = "On: this computer routes internet through this Mac.";
+"sidebar.expandSection" = "Expand %@";
+"sidebar.gatewayOff" = "Gateway off";
+"sidebar.gatewayOn" = "Gateway on";
+"sidebar.gatewayOnVpn" = "Gateway on · VPN";
+"sidebar.myComputers" = "My Computers";
+"sidebar.noOtherDevices" = "No other devices found";
+"sidebar.noVpnBlocked" = "No VPN · blocked";
+"sidebar.openInTerminal" = "Open in Terminal (SSH)";
+"sidebar.otherDevices" = "Other Network Devices";
+"sidebar.scanNetwork" = "Scan network";
+"sidebar.scanNetworkHelp" = "Scan network to discover devices currently responding on your local network.";
+"sidebar.scanningNetwork" = "Scanning network…";
+"sidebar.serviceNotResponding" = "Service not responding";
+"sidebar.title" = "Sidebar";
+"sidebar.toggleHelp" = "Show or hide sidebar";
+
+// l10n-params: version
+"updater.availableTitle" = "Waygate %@ is available";
+"updater.checkButton" = "Check for Updates";
+"updater.checking" = "Checking for updates…";
+// l10n-params: percent
+"updater.downloading" = "Downloading update… %d%%";
+// l10n-params: details
+"updater.errorCheck" = "Couldn't check for updates: %@";
+"updater.errorChecksum" = "SHA-256 verification failed. The downloaded file may be corrupted.";
+// l10n-params: details
+"updater.errorInstall" = "Couldn't install update: %@";
+"updater.errorNoAsset" = "This release does not contain a macOS DMG or SHA256SUMS.txt.";
+"updater.errorUntrustedHost" = "Blocked update download from an untrusted host.";
+"updater.errorVerifyApp" = "Downloaded app failed bundle or code signature verification.";
+"updater.installButton" = "Install & Relaunch";
+"updater.installing" = "Stopping gateway and installing…";
+"updater.menuItem" = "Check for Updates…";
+"updater.openInBrowser" = "View Release";
+"updater.openedDmg" = "Update downloaded and verified. Drag Waygate to Applications in the opened window.";
+"updater.retry" = "Try Again";
+// l10n-params: version
+"updater.upToDate" = "You're up to date (%@)";
+"updater.verifying" = "Verifying SHA-256 and signature…";

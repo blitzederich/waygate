@@ -1,0 +1,28 @@
+name: Translation Fix or Idea
+description: Suggest a translation improvement (EN / RU / 简体中文 / 日本語), a new language, or a feature idea
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Feedback, translation fixes, and ideas are always warmly welcome!
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - Translation fix (English / Русский / 简体中文 / 日本語)
+        - New language request
+        - Feature idea / UX improvement
+        - General feedback
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: For translation fixes, please mention the current wording and your suggested phrasing.
+    validations:
+      required: true

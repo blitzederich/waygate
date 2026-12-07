@@ -1,0 +1,83 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build Universal DMG & Create Draft Release
+    runs-on: macos-15
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Verify tag matches Info.plist version
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          TAG_VER="${TAG#v}"
+          PLIST_VER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Info.plist)"
+          echo "Tag version:   $TAG_VER"
+          echo "Info.plist:    $PLIST_VER"
+          if [ "$TAG_VER" != "$PLIST_VER" ]; then
+            echo "::error::Tag $TAG does not match CFBundleShortVersionString ($PLIST_VER) in Info.plist"
+            exit 1
+          fi
+
+      - name: Build Universal DMG & SHA256SUMS.txt
+        run: ./build.sh --universal --dmg
+
+      - name: Run full test suite
+        run: ./tests/run-tests.sh
+
+      - name: Create Draft GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release ${TAG} already exists — skipping draft creation."
+            exit 0
+          fi
+
+          DMG="$(ls dist/Waygate-*-universal.dmg)"
+          PRE_FLAG=""
+          case "$TAG" in
+            *-*) PRE_FLAG="--prerelease" ;;
+          esac
+
+          {
+            printf '## Waygate %s\n\n' "$TAG"
+            cat <<'EOF'
+          ### What's New
+          - *(Summarize key changes before publishing)*
+
+          ### First Launch (Unsigned Beta Build)
+          If installing manually from the DMG for the first time, remove the browser quarantine attribute once after dragging **Waygate.app** to **Applications**:
+
+          ```bash
+          xattr -cr /Applications/Waygate.app
+          ```
+
+          If you already have Waygate installed, you can update in one click via **Waygate → Check for Updates…** without needing `xattr -cr`.
+
+          ### Checksum (SHA-256)
+          ```
+          EOF
+            cat dist/SHA256SUMS.txt
+            printf '```\n'
+          } > /tmp/release-notes.md
+
+          gh release create "$TAG" "$DMG" dist/SHA256SUMS.txt \
+            --draft \
+            $PRE_FLAG \
+            --title "Waygate ${TAG}" \
+            --notes-file /tmp/release-notes.md

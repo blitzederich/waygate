@@ -1,0 +1,8 @@
+.build/
+.vscode/
+dist/
+*.dmg
+Waygate.app/
+
+tools/*.png
+tools/__pycache__/

@@ -15,6 +15,9 @@ MAX_CLIENTS=16
 CLIENTS=""
 BLOCKED=""
 ANCHOR="waygate"
+APPLE_ANCHOR="com.apple/waygate"
+PF_ANCHOR="$APPLE_ANCHOR"
+PF_MAIN_OWNED=0
 APP_NAME="Waygate"
 RUN_DIR="/var/run/waygate"
 LOG_FILE="/var/log/waygate.log"
@@ -64,15 +67,39 @@ LAN_REC=""
 LAN_IFS=""
 OWN_ADDRS=""
 LAN_NETS=""
+VPN_IFS=""
+IF_MTUS=""
 VPN_SEEN=0
 
 egress_if() { route_ -n get "$PROBE_IP" 2>/dev/null | awk '/interface:/{print $2; exit}'; }
 valid_if()  { [ -n "$1" ] && [ "$1" != "lo0" ] && ifconfig_ "$1" >/dev/null 2>&1; }
 is_tunnel_if() { case "$1" in utun*|ipsec*|ppp*|tun*|tap*|wg*) return 0 ;; *) return 1 ;; esac; }
-if_has_inet() { ifconfig_ "$1" 2>/dev/null | grep -q '[[:space:]]inet '; }
+if_has_inet() {
+  ifconfig_ "$1" 2>/dev/null | awk '
+    NR==1 { if ($0 ~ /(<|,)UP(,|>)/) up=1 }
+    up && /[[:space:]]inet / {
+      for (i=1; i<=NF; i++) if ($i=="inet") {
+        a=$(i+1)
+        if (a !~ /^169\.254\./ && a !~ /^127\./) { ok=1; exit }
+      }
+    }
+    END { exit ok ? 0 : 1 }'
+}
+
+if_mtu() {
+  local i="$1" p
+  for p in $IF_MTUS; do
+    case "$p" in "$i="*) echo "${p#*=}"; return 0 ;; esac
+  done
+  ifconfig_ "$i" 2>/dev/null | awk 'NR==1{for(i=1;i<=NF;i++) if($i=="mtu" && $(i+1) ~ /^[0-9]+$/) { print $(i+1); exit }}'
+}
 
 vpn_ifs() {
   local i
+  if [ -n "$IF_MTUS" ]; then
+    for i in $VPN_IFS; do echo "$i"; done
+    return 0
+  fi
   for i in $(ifconfig_ -l 2>/dev/null); do
     is_tunnel_if "$i" && if_has_inet "$i" && echo "$i"
   done
@@ -89,14 +116,24 @@ ip_private() { # RFC1918
 }
 
 scan_lan() {
-  local ifn a m ai mi ni bits seen=""
-  LAN_REC=""; LAN_IFS=""; LAN_NETS=""; OWN_ADDRS=""
-  while read -r ifn a m; do
-    [ -n "$ifn" ] && [ -n "$a" ] && [ -n "$m" ] || continue
+  local kind ifn a m up ai mi ni bits seen="" vseen=""
+  LAN_REC=""; LAN_IFS=""; LAN_NETS=""; OWN_ADDRS=""; VPN_IFS=""; IF_MTUS=""
+  while read -r kind ifn a m up; do
+    if [ "$kind" = "MTU" ]; then
+      [ -n "$ifn" ] && [ -n "$a" ] && IF_MTUS="$IF_MTUS $ifn=$a"
+      continue
+    fi
+    [ "$kind" = "INET" ] && [ -n "$ifn" ] && [ -n "$a" ] || continue
     OWN_ADDRS="$OWN_ADDRS $a"
+    [ "$up" = "1" ] || continue
     [ "$ifn" = lo0 ] && continue
-    is_tunnel_if "$ifn" && continue
-    ip_shape "$a" && ip_private "$a" || continue
+    ip_shape "$a" || continue
+    if is_tunnel_if "$ifn"; then
+      case "$a" in 169.254.*|127.*) continue ;; esac
+      case " $vseen " in *" $ifn "*) ;; *) vseen="$vseen $ifn" ;; esac
+      continue
+    fi
+    [ -n "$m" ] && ip_private "$a" || continue
     case "$m" in 0x*) mi=$((m)) ;; *) continue ;; esac
     bits="$(mask_bits "$mi")"
     [ "$bits" -ge 8 ] && [ "$bits" -le 30 ] || continue
@@ -104,8 +141,24 @@ scan_lan() {
     LAN_REC="$LAN_REC $ni:$mi:$ifn:$ai:$(int2ip "$ni")/$bits"
     case " $seen " in *" $ifn "*) ;; *) seen="$seen $ifn" ;; esac
     LAN_NETS="$LAN_NETS,$(int2ip "$ni")/$bits"
-  done < <(ifconfig_ -a 2>/dev/null | awk '/^[a-z][a-z0-9]*:/{n=$1; sub(":","",n)} /[[:space:]]inet /{a="";m="";for(i=1;i<=NF;i++){if($i=="inet")a=$(i+1); if($i=="netmask")m=$(i+1)} print n, a, m}')
+  done < <(ifconfig_ -a 2>/dev/null | awk '
+    /^[a-z][a-z0-9]*:/ {
+      n=$1; sub(":","",n)
+      up=($0 ~ /(<|,)UP(,|>)/) ? 1 : 0
+      mtu=""
+      for (i=1; i<=NF; i++) if ($i=="mtu" && $(i+1) ~ /^[0-9]+$/) mtu=$(i+1)
+      if (mtu != "") print "MTU", n, mtu, "-", up
+    }
+    /[[:space:]]inet / {
+      a=""; m="-"
+      for (i=1; i<=NF; i++) {
+        if ($i=="inet") a=$(i+1)
+        if ($i=="netmask") m=$(i+1)
+      }
+      if (n != "" && a != "") print "INET", n, a, m, up
+    }')
   OWN_ADDRS="${OWN_ADDRS# }"; LAN_REC="${LAN_REC# }"; LAN_IFS="${seen# }"; LAN_NETS="${LAN_NETS#,}"
+  VPN_IFS="${vseen# }"; IF_MTUS="${IF_MTUS# }"
   LAN_NETS="$(echo "$LAN_NETS" | tr ',' '\n' | sort -u | tr '\n' ',' | sed 's/,$//')"
 }
 
@@ -263,9 +316,23 @@ resolve_via() { # egress mode
 }
 
 state_get() { [ -f "$STATE_FILE" ] && sed -n "s/^$1=//p" "$STATE_FILE" | head -1; }
-write_state() { # prev_fwd prev_redirect egress lan mode nat_ifs [clients [blocked]]
-  { echo "PREV_FWD=$1"; echo "PREV_REDIRECT=$2"; echo "EGRESS=$3"; echo "LAN=$4"; echo "MODE=$5"; echo "NATIFS=$6"; echo "CLIENTS=${7-$CLIENTS}"; echo "BLOCKED=${8-$BLOCKED}"; echo "VIAOK=$VIA_OK"; echo "BADVIA=$BAD_VIA"; echo "ALLOWST=$ALLOW_ST"; } > "$STATE_FILE.tmp" \
-    && mv -f "$STATE_FILE.tmp" "$STATE_FILE"
+write_state() { # prev_fwd prev_redirect egress lan mode nat_ifs [clients [blocked [mss_sig]]]
+  {
+    echo "PREV_FWD=$1"
+    echo "PREV_REDIRECT=$2"
+    echo "EGRESS=$3"
+    echo "LAN=$4"
+    echo "MODE=$5"
+    echo "NATIFS=$6"
+    echo "CLIENTS=${7-$CLIENTS}"
+    echo "BLOCKED=${8-$BLOCKED}"
+    echo "VIAOK=$VIA_OK"
+    echo "BADVIA=$BAD_VIA"
+    echo "ALLOWST=$ALLOW_ST"
+    echo "PF_ANCHOR=$PF_ANCHOR"
+    echo "MAIN_OWNED=$PF_MAIN_OWNED"
+    echo "MSSSIG=${9-}"
+  } > "$STATE_FILE.tmp" && mv -f "$STATE_FILE.tmp" "$STATE_FILE"
 }
 
 APP_PID=""
@@ -299,6 +366,7 @@ write_status() { # mode
 apple_default_conf() {
   cat <<EOT
 scrub-anchor "com.apple/*"
+scrub-anchor "$ANCHOR"
 nat-anchor "com.apple/*"
 nat-anchor "$ANCHOR"
 rdr-anchor "com.apple/*"
@@ -312,10 +380,11 @@ EOT
 gen_main_conf() {
   local out
   out="$(awk -v a="$ANCHOR" '
-    /^nat-anchor[ \t]+"com\.apple\/\*"/ { print; print "nat-anchor \"" a "\""; n=1; next }
-    /^anchor[ \t]+"com\.apple\/\*"/     { print; print "anchor \"" a "\""; x=1; next }
+    /^scrub-anchor[ \t]+"com\.apple\/\*"/ { print; print "scrub-anchor \"" a "\""; s=1; next }
+    /^nat-anchor[ \t]+"com\.apple\/\*"/   { print; print "nat-anchor \"" a "\""; n=1; next }
+    /^anchor[ \t]+"com\.apple\/\*"/       { print; print "anchor \"" a "\""; x=1; next }
     { print }
-    END { if (!n || !x) exit 3 }' "$SYS_PF_CONF" 2>/dev/null)" && [ -n "$out" ] && { printf '%s\n' "$out"; return; }
+    END { if (!s || !n || !x) exit 3 }' "$SYS_PF_CONF" 2>/dev/null)" && [ -n "$out" ] && { printf '%s\n' "$out"; return; }
   apple_default_conf
 }
 
@@ -327,17 +396,50 @@ pf_list() {
   case "$1" in *" "*) echo "{ $(printf '%s' "$1" | sed 's/ /, /g') }" ;; *) echo "$1" ;; esac
 }
 
+min_mtu_for_ifs() { # "if1 if2 ..."
+  local i m best=1500
+  for i in $1; do
+    m="$(if_mtu "$i")"
+    case "$m" in ''|*[!0-9]*) continue ;; esac
+    [ "$m" -ge 576 ] && [ "$m" -lt "$best" ] && best="$m"
+  done
+  echo "$best"
+}
+
+compute_mss_sig() { # mode "nat_ifs" "via_ok"
+  local mode="$1" ifs="$2" via="$3" sig="" t i m
+  if [ "$mode" != "blocked" ] && [ -n "$CL_DEF" ]; then
+    sig="def=$(min_mtu_for_ifs "$ifs")"
+  fi
+  for t in $via; do
+    i="${t#*=}"; i="${i%%=*}"
+    m="$(if_mtu "$i")"
+    sig="$sig $i=${m:-1500}"
+  done
+  echo "${sig# }"
+}
+
+emit_scrub_default() { # "lan_ifs" "nat_ifs" "default_clients"
+  local lanl set mtu mss
+  set="$(pf_set "$3")" || return 0
+  mtu="$(min_mtu_for_ifs "$2")"
+  [ "$mtu" -ge 576 ] && [ "$mtu" -lt 1500 ] || return 0
+  mss=$((mtu - 40))
+  lanl="$(pf_list "$1")"
+  echo "scrub in on $lanl inet proto tcp from $set to ! <dg_lan> max-mss $mss"
+}
+
 emit_block_set() { # "lan_ifs" "ips"
   local set lanl
   set="$(pf_set "$2")" || return 0
   lanl="$(pf_list "$1")"
   echo "pass quick inet from $set to <dg_lan> keep state"
   echo "block drop in quick on $lanl inet from $set to ! <dg_lan>"
-  echo "pass quick inet from any to $set keep state"
+  echo "pass quick inet from <dg_lan> to $set keep state"
 }
 
-emit_via_rules() { # nat|filter "lan_ifs" "ip=if=gw ..."
-  local kind="$1" lanl t ip i gw rest ifs_seen="" set ips
+emit_via_rules() { # scrub|nat|filter "lan_ifs" "ip=if=gw ..."
+  local kind="$1" lanl t t2 ip i gw rest ifs_seen="" set ips mtu mss
   [ -n "$3" ] || return 0
   lanl="$(pf_list "$2")"
   for t in $3; do
@@ -345,13 +447,21 @@ emit_via_rules() { # nat|filter "lan_ifs" "ip=if=gw ..."
     case " $ifs_seen " in *" $i "*) continue ;; esac
     ifs_seen="$ifs_seen $i"
     ips=""; gw=""
-    for t in $3; do
-      ip="${t%%=*}"; rest="${t#*=}"
+    for t2 in $3; do
+      ip="${t2%%=*}"; rest="${t2#*=}"
       [ "${rest%%=*}" = "$i" ] || continue
       ips="$ips $ip"; gw="${rest#*=}"
     done
     ips="${ips# }"
     set="$(pf_set "$ips")"
+    if [ "$kind" = scrub ]; then
+      mtu="$(if_mtu "$i")"
+      case "$mtu" in ''|*[!0-9]*) continue ;; esac
+      [ "$mtu" -ge 576 ] && [ "$mtu" -lt 1500 ] || continue
+      mss=$((mtu - 40))
+      echo "scrub in on $lanl inet proto tcp from $set to ! <dg_lan> max-mss $mss"
+      continue
+    fi
     if [ "$kind" = nat ]; then
       echo "# via interface $i: $ips"
       echo "nat on $i inet from $set to ! <dg_lan> -> ($i)"
@@ -363,31 +473,34 @@ emit_via_rules() { # nat|filter "lan_ifs" "ip=if=gw ..."
       echo "pass in quick on $lanl route-to ($i $gw) inet from $set to ! <dg_lan> keep state"
     fi
     echo "pass quick inet from $set to <dg_lan> keep state"
-    echo "pass quick inet from any to $set keep state"
+    echo "pass quick inet from <dg_lan> to $set keep state"
   done
 }
 
 emit_anchor_rules() { # mode "lan_ifs" "nat_ifs" "default_clients" "blocked" "via"
   local mode="$1" l="$2" ifs="$3" cl="$4" bl="$5" via="$6" i set all
-  echo "# $ANCHOR: mode=$mode, follow-Mac: ${cl:-none}; disabled/unavailable: ${bl:-none}; custom: ${via:-none}"
+  echo "# $PF_ANCHOR: mode=$mode, follow-Mac: ${cl:-none}; disabled/unavailable: ${bl:-none}; custom: ${via:-none}"
   if [ -z "$cl$bl$via" ]; then
     return 0
   fi
   echo "table <dg_lan> const { ${LAN_NETS//,/, } }"
   if [ "$mode" = "blocked" ]; then
     all="${cl}${cl:+${bl:+ }}${bl}"
+    emit_via_rules scrub "$l" "$via"
     emit_via_rules nat "$l" "$via"
     emit_block_set "$l" "$all"
     emit_via_rules filter "$l" "$via"
     return
   fi
+  emit_scrub_default "$l" "$ifs" "$cl"
+  emit_via_rules scrub "$l" "$via"
   set="$(pf_set "$cl")" && for i in $ifs; do
     echo "nat on $i inet from $set to ! <dg_lan> -> ($i)"
   done
   emit_via_rules nat "$l" "$via"
   if set="$(pf_set "$cl")"; then
     echo "pass quick inet from $set to any keep state"
-    echo "pass quick inet from any to $set keep state"
+    echo "pass quick inet from <dg_lan> to $set keep state"
   fi
   emit_via_rules filter "$l" "$via"
   emit_block_set "$l" "$bl"
@@ -403,11 +516,17 @@ load_main() {
 apply_anchor() {
   local out
   emit_anchor_rules "$1" "$2" "$3" "$CL_DEF" "$BLOCKED_ALL" "$VIA_OK" > "$ANCHOR_FILE" || { log "failed to write $ANCHOR_FILE"; return 1; }
-  out="$(pfctl -a "$ANCHOR" -f "$ANCHOR_FILE" 2>&1)" || { log "failed to load anchor: $out"; return 1; }
+  out="$(pfctl -a "$PF_ANCHOR" -f "$ANCHOR_FILE" 2>&1)" || { log "failed to load anchor $PF_ANCHOR: $out"; return 1; }
   return 0
 }
 
-kill_client_states() { local ip; for ip in "$@"; do pfctl -k "$ip" >/dev/null 2>&1; done; }
+kill_client_states() {
+  local ip
+  for ip in "$@"; do
+    pfctl -k "$ip" >/dev/null 2>&1
+    pfctl -k 0.0.0.0/0 -k "$ip" >/dev/null 2>&1
+  done
+}
 
 enable_pf() {
   local out tok
@@ -421,31 +540,71 @@ enable_pf() {
   fi
 }
 
-main_has_anchor() { pfctl -sn 2>/dev/null | grep -q "nat-anchor \"$ANCHOR\""; }
-pf_enabled()      { pfctl -si 2>/dev/null | grep -q "Status: Enabled"; }
+apple_anchors_present() {
+  pfctl -sn 2>/dev/null | grep -q 'nat-anchor "com\.apple/\*"' \
+    && pfctl -sr 2>/dev/null | grep -q 'anchor "com\.apple/\*"'
+}
+main_has_anchor()  { pfctl -sn 2>/dev/null | grep -q "nat-anchor \"$ANCHOR\""; }
+anchor_has_rules() { [ -n "$(pfctl -a "$PF_ANCHOR" -sr 2>/dev/null)" ]; }
+pf_enabled()       { pfctl -si 2>/dev/null | grep -q "Status: Enabled"; }
 
-core_on() { # egress lan_ifs mode nat_ifs
-  local e="$1" l="$2" mode="$3" ifs="$4" pf pr
+need_forwarding() { # mode
+  [ -n "$VIA_OK" ] || { [ "$1" != "blocked" ] && [ -n "$CL_DEF" ]; }
+}
+
+sync_forwarding() { # mode prev_fwd prev_redirect [log_reset]
+  local mode="$1" pf="${2:-0}" pr="${3:-}" log_reset="${4:-0}" cur cur_r
+  cur="$(sysctl_ -n net.inet.ip.forwarding 2>/dev/null)"
+  cur_r="$(sysctl_ -n net.inet.ip.redirect 2>/dev/null)"
+  if need_forwarding "$mode"; then
+    if [ "$cur" != "1" ]; then
+      [ "$log_reset" = "1" ] && log "forwarding was reset, re-enabling"
+      sysctl_ -w net.inet.ip.forwarding=1 >/dev/null 2>&1 || return 1
+    fi
+    [ "$cur_r" = "0" ] || sysctl_ -w net.inet.ip.redirect=0 >/dev/null 2>&1
+  else
+    [ "$cur" = "$pf" ] || sysctl_ -w net.inet.ip.forwarding="$pf" >/dev/null 2>&1
+    [ -n "$pr" ] && [ "$cur_r" != "$pr" ] && sysctl_ -w net.inet.ip.redirect="$pr" >/dev/null 2>&1
+  fi
+  return 0
+}
+
+core_on() { # egress lan_ifs mode nat_ifs mss_sig
+  local e="$1" l="$2" mode="$3" ifs="$4" mss_sig="$5" pf pr
   pf="$(sysctl_ -n net.inet.ip.forwarding 2>/dev/null)"; [ -n "$pf" ] || pf=0
   pr="$(sysctl_ -n net.inet.ip.redirect 2>/dev/null)"
-  write_state "$pf" "$pr" "" "$l" "" ""
-  sysctl_ -w net.inet.ip.forwarding=1 >/dev/null 2>&1 || { log "failed to enable forwarding"; return 1; }
-  sysctl_ -w net.inet.ip.redirect=0 >/dev/null 2>&1
-  load_main || return 1
+  if apple_anchors_present; then
+    PF_ANCHOR="$APPLE_ANCHOR"
+    PF_MAIN_OWNED=0
+  else
+    PF_ANCHOR="$ANCHOR"
+    PF_MAIN_OWNED=1
+  fi
+  write_state "$pf" "$pr" "" "$l" "" "" "" "" "$mss_sig"
+  if need_forwarding "$mode"; then
+    sysctl_ -w net.inet.ip.forwarding=1 >/dev/null 2>&1 || { log "failed to enable forwarding"; return 1; }
+    sysctl_ -w net.inet.ip.redirect=0 >/dev/null 2>&1
+  fi
+  if [ "$PF_MAIN_OWNED" = "1" ]; then
+    load_main || return 1
+  fi
   enable_pf
   apply_anchor "$mode" "$l" "$ifs" || return 1
   [ "$mode" = "blocked" ] && kill_client_states $CL_DEF $BLOCKED_ALL
-  write_state "$pf" "$pr" "$e" "$l" "$mode" "$ifs"
-  log "gateway enabled: mode=$mode, egress='${e:-none}', NAT on: ${ifs:-—} (LAN: $l [$LAN_NETS], enabled: ${CLIENTS:-none}, disabled: ${BLOCKED:-none}, custom: ${VIA_OK:-none}, prev forwarding=$pf)"
+  write_state "$pf" "$pr" "$e" "$l" "$mode" "$ifs" "$CLIENTS" "$BLOCKED" "$mss_sig"
+  log "gateway enabled: mode=$mode, anchor=$PF_ANCHOR (main_owned=$PF_MAIN_OWNED), egress='${e:-none}', NAT on: ${ifs:-—} (LAN: $l [$LAN_NETS], enabled: ${CLIENTS:-none}, disabled: ${BLOCKED:-none}, custom: ${VIA_OK:-none}, prev forwarding=$pf)"
   return 0
 }
 
 teardown() {
-  local pf pr
+  local pf pr owned
   [ -f "$STATE_FILE" ] || [ -f "$TOKEN_FILE" ] || [ -f "$MAIN_CONF" ] || return 0
-  pf="$(state_get PREV_FWD)"; pr="$(state_get PREV_REDIRECT)"
+  pf="$(state_get PREV_FWD)"; pr="$(state_get PREV_REDIRECT)"; owned="$(state_get MAIN_OWNED)"
+  pfctl -a "$APPLE_ANCHOR" -F all >/dev/null 2>&1
   pfctl -a "$ANCHOR" -F all >/dev/null 2>&1
-  pfctl -f "$SYS_PF_CONF" >/dev/null 2>&1
+  if [ "$owned" = "1" ] || [ -f "$MAIN_CONF" ]; then
+    pfctl -f "$SYS_PF_CONF" >/dev/null 2>&1
+  fi
   if [ -f "$TOKEN_FILE" ]; then
     pfctl -X "$(cat "$TOKEN_FILE")" >/dev/null 2>&1
     rm -f "$TOKEN_FILE"
@@ -458,7 +617,7 @@ teardown() {
 }
 
 reconcile() {
-  local e mode ifs old olde oldifs oldcl oldbl removed ip t o n
+  local e mode ifs mss_sig old olde oldifs oldcl oldbl removed ip t o n pf pr
   scan_lan
   load_clients
   narrow_lan
@@ -475,19 +634,23 @@ reconcile() {
   mode="$(compute_mode "$e")"
   resolve_via "$e" "$mode"
   ifs="$(compute_nat_ifs "$mode" "$e" "$LAN_IFS")"
+  mss_sig="$(compute_mss_sig "$mode" "$ifs" "$VIA_OK")"
   if [ ! -f "$STATE_FILE" ]; then
-    if core_on "$e" "$LAN_IFS" "$mode" "$ifs"; then
+    if core_on "$e" "$LAN_IFS" "$mode" "$ifs" "$mss_sig"; then
       CUR_L="$LAN_IFS"; CUR_IFS="$ifs"; CUR_MODE="$mode"; return 0
     fi
     return 2
   fi
+  PF_ANCHOR="$(state_get PF_ANCHOR)"; [ -n "$PF_ANCHOR" ] || PF_ANCHOR="$APPLE_ANCHOR"
+  PF_MAIN_OWNED="$(state_get MAIN_OWNED)"; [ -n "$PF_MAIN_OWNED" ] || PF_MAIN_OWNED=0
+  pf="$(state_get PREV_FWD)"; pr="$(state_get PREV_REDIRECT)"
   old="$(state_get MODE)"
   olde="$(state_get EGRESS)"
   oldifs="$(state_get NATIFS)"
   oldcl="$(state_get CLIENTS)"
   oldbl="$(state_get BLOCKED)"
   if [ "$old" != "$mode" ] || [ "$olde" != "$e" ] || [ "$oldifs" != "$ifs" ] || [ "$(state_get LAN)" != "$LAN_IFS" ] || [ "$oldcl" != "$CLIENTS" ] || [ "$oldbl" != "$BLOCKED" ] \
-     || [ "$(state_get VIAOK)" != "$VIA_OK" ] || [ "$(state_get BADVIA)" != "$BAD_VIA" ] || [ "$(state_get ALLOWST)" != "$ALLOW_ST" ]; then
+     || [ "$(state_get VIAOK)" != "$VIA_OK" ] || [ "$(state_get BADVIA)" != "$BAD_VIA" ] || [ "$(state_get ALLOWST)" != "$ALLOW_ST" ] || [ "$(state_get MSSSIG)" != "$mss_sig" ]; then
     [ "$oldcl" = "$CLIENTS" ] && [ "$oldbl" = "$BLOCKED" ] || log "clients: [${oldcl:-none}] -> [${CLIENTS:-none}]; disabled: [${oldbl:-none}] -> [${BLOCKED:-none}]"
     [ "$(state_get VIAOK)" = "$VIA_OK" ] && [ "$(state_get BADVIA)" = "$BAD_VIA" ] || log "custom interfaces: [$(state_get VIAOK)] -> [${VIA_OK:-none}]; unavailable/blocked: [${BAD_VIA:-none}]; allowed: [${ALLOW_ST:-none}]"
     case "$old>$mode" in
@@ -500,6 +663,7 @@ reconcile() {
     esac
     local oldvia="$(state_get VIAOK) $(state_get BADVIA)" newvia="$VIA_OK $BAD_VIA"
     if apply_anchor "$mode" "$LAN_IFS" "$ifs"; then
+      sync_forwarding "$mode" "$pf" "$pr" 0
       [ "$mode" = "blocked" ] && kill_client_states $CL_DEF $BLOCKED_ALL
       removed=""
       if [ "$mode" != "blocked" ] && [ -n "$CL_DEF" ] \
@@ -533,16 +697,27 @@ reconcile() {
       done
       removed="$(printf '%s\n' $removed | sed '/^$/d' | sort -u | tr '\n' ' ' | sed 's/ $//')"
       [ -n "$removed" ] && { kill_client_states $removed; log "flushed pf states for devices with changed egress or removed from management: $removed"; }
-      write_state "$(state_get PREV_FWD)" "$(state_get PREV_REDIRECT)" "$e" "$LAN_IFS" "$mode" "$ifs"
+      write_state "$pf" "$pr" "$e" "$LAN_IFS" "$mode" "$ifs" "$CLIENTS" "$BLOCKED" "$mss_sig"
     fi
   fi
   CUR_L="$(state_get LAN)"; CUR_IFS="$(state_get NATIFS)"; CUR_MODE="$(state_get MODE)"
   if [ "${1:-0}" = "1" ]; then
-    if ! main_has_anchor; then
+    if [ "$PF_MAIN_OWNED" = "0" ]; then
+      if ! apple_anchors_present; then
+        log "com.apple/* anchor missing from main pf ruleset, switching to fallback anchor"
+        PF_ANCHOR="$ANCHOR"
+        PF_MAIN_OWNED=1
+        load_main && apply_anchor "$CUR_MODE" "$CUR_L" "$CUR_IFS" && \
+          write_state "$pf" "$pr" "$e" "$CUR_L" "$CUR_MODE" "$CUR_IFS" "$CLIENTS" "$BLOCKED" "$mss_sig"
+      elif [ -n "$CL_DEF$BLOCKED_ALL$VIA_OK" ] && ! anchor_has_rules; then
+        log "anchor $PF_ANCHOR rules missing, reloading"
+        apply_anchor "$CUR_MODE" "$CUR_L" "$CUR_IFS"
+      fi
+    elif ! main_has_anchor; then
       log "anchor missing from main pf ruleset, reloading"
       load_main && apply_anchor "$CUR_MODE" "$CUR_L" "$CUR_IFS"
     fi
-    [ "$(sysctl_ -n net.inet.ip.forwarding 2>/dev/null)" = "1" ] || { log "forwarding was reset, re-enabling"; sysctl_ -w net.inet.ip.forwarding=1 >/dev/null 2>&1; }
+    sync_forwarding "$CUR_MODE" "$pf" "$pr" 1
     pf_enabled || { log "pf was disabled, re-enabling"; enable_pf; }
   fi
   return 0
@@ -740,7 +915,7 @@ cmd_networks() {
   echo "IPv4 tunnels: $(vpn_ifs | tr '\n' ' ')"
   for r in $(ifconfig_ -l 2>/dev/null); do
     [ "$r" = lo0 ] && continue
-    if_has_inet "$r" && echo "  $r: gateway for route-to = '$(via_gateway "$r")'"
+    if_has_inet "$r" && echo "  $r: mtu=$(if_mtu "$r"), gateway for route-to = '$(via_gateway "$r")'"
   done
 }
 
@@ -759,26 +934,26 @@ cmd_rules() {
   : "${ip3:=}"; : "${ip4:=}"
   CLIENTS="$cl"; BLOCKED=""
   vp="${ip3:+$ip3=utun4=-}"
-  echo "### current: egress='${e:-none}', LAN='$l' [$LAN_NETS], sample clients: $cl"
-  echo "### main pf ruleset"
+  echo "### current: egress='${e:-none}', LAN='$l' [$LAN_NETS], anchor='$PF_ANCHOR', sample clients: $cl"
+  echo "### fallback main pf ruleset (only used if com.apple/* anchor is missing)"
   gen_main_conf
   echo
-  echo "### anchor $ANCHOR — STATE 1: VPN active"
+  echo "### anchor $PF_ANCHOR — STATE 1: VPN active"
   emit_anchor_rules vpn "$l" "$(compute_nat_ifs vpn "$e" "$l")" "$cl" "" ""
   echo
-  echo "### anchor $ANCHOR — STATE 2: VPN down, kill-switch ON"
+  echo "### anchor $PF_ANCHOR — STATE 2: VPN down, kill-switch ON"
   emit_anchor_rules blocked "$l" "" "$cl" "" ""
   echo
-  echo "### anchor $ANCHOR — STATE 3: no VPN (or kill-switch OFF)"
+  echo "### anchor $PF_ANCHOR — STATE 3: no VPN (or kill-switch OFF)"
   emit_anchor_rules direct "$l" "$(compute_nat_ifs direct "$l" "$l")" "$cl" "" ""
   echo
-  echo "### anchor $ANCHOR — no clients"
+  echo "### anchor $PF_ANCHOR — no clients"
   emit_anchor_rules vpn "$l" "" "" "" ""
   echo
-  echo "### anchor $ANCHOR — STATE 4: one device disabled (${ip4:-—} blocked, fail-closed)"
+  echo "### anchor $PF_ANCHOR — STATE 4: one device disabled (${ip4:-—} blocked, fail-closed)"
   emit_anchor_rules vpn "$l" "$(compute_nat_ifs vpn "$e" "$l")" "$cl" "$ip4" ""
   echo
-  echo "### anchor $ANCHOR — STATE 5: custom tunnel utun4 (no gateway) and physical interface $l via ${ip1%.*}.1"
+  echo "### anchor $PF_ANCHOR — STATE 5: custom tunnel utun4 (no gateway) and physical interface $l via ${ip1%.*}.1"
   emit_anchor_rules vpn "$l" "$(compute_nat_ifs vpn "$e" "$l")" "$ip1" "" "${vp:+$vp }${ip2:+$ip2=$l=${ip1%.*}.1}"
 }
 

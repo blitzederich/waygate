@@ -21,12 +21,20 @@ cat > "$T/bin/ifconfig" <<EOF
 #!/bin/bash
 ALL="lo0 en0 en1 utun0 utun4 utun5"
 blk() {
-  printf '%s: flags=8863<UP,RUNNING> mtu 1500\n' "\$1"
+  local mtu=1500 flags="8863<UP,RUNNING>"
+  [ -f "$F/mtu_\$1" ] && mtu="\$(cat "$F/mtu_\$1")"
+  [ -f "$F/down_\$1" ] && flags="8862<RUNNING>"
+  printf '%s: flags=%s mtu %s\n' "\$1" "\$flags" "\$mtu"
   case "\$1" in
     lo0) printf '\tinet 127.0.0.1 netmask 0xff000000\n' ;;
     en0) if [ -f "$F/lan_off" ]; then :; elif [ -f "$F/en0_inet" ]; then read -r a m b < "$F/en0_inet"; printf '\tinet %s netmask %s broadcast %s\n' "\$a" "\$m" "\$b"; else printf '\tinet 192.168.1.111 netmask 0xffffff00 broadcast 192.168.1.255\n'; fi ;;
     en1) [ -f "$F/en1_up" ] && printf '\tinet 100.64.5.7 netmask 0xffffff00 broadcast 100.64.5.255\n' ;;
-    utun*) grep -qx "\$1" "$F/inet" && printf '\tinet 10.0.0.1 --> 10.0.0.1 netmask 0xffffffff\n' ;;
+    utun*)
+      if [ -f "$F/linklocal_\$1" ]; then
+        printf '\tinet 169.254.10.1 --> 169.254.10.2 netmask 0xffff0000\n'
+      elif grep -qx "\$1" "$F/inet"; then
+        printf '\tinet 10.0.0.1 --> 10.0.0.1 netmask 0xffffffff\n'
+      fi ;;
   esac
   return 0
 }
@@ -48,18 +56,37 @@ case "\$1" in
   -E) echo "pf enabled"; echo "Token : 4242" ;;
   -X) rm -f "$F/pf_token" ;;
   -si) echo "Status: Enabled" ;;
-  -sn) [ -f "$F/main_loaded" ] && echo 'nat-anchor "waygate" all' ;;
+  -sn)
+    [ ! -f "$F/no_apple_anchor" ] && echo 'nat-anchor "com.apple/*" all'
+    [ -f "$F/main_loaded" ] && echo 'nat-anchor "waygate" all'
+    ;;
+  -sr)
+    if [ ! -f "$F/no_apple_anchor" ]; then
+      echo 'scrub-anchor "com.apple/*" all fragment reassemble'
+      echo 'anchor "com.apple/*" all'
+    fi
+    [ -f "$F/main_loaded" ] && echo 'anchor "waygate" all'
+    ;;
   -f) if [ "\$2" = "/etc/pf.conf" ]; then rm -f "$F/main_loaded"; else touch "$F/main_loaded"; fi ;;
-  -a) [ "\$3" = "-f" ] && cp "\$4" "$F/anchor_loaded"; [ "\$3" = "-F" ] && rm -f "$F/anchor_loaded" ;;
+  -a)
+    if [ "\$3" = "-f" ]; then
+      cp "\$4" "$F/anchor_loaded"
+      echo "\$2" > "$F/anchor_name"
+    elif [ "\$3" = "-sr" ]; then
+      [ -f "$F/anchor_loaded" ] && [ "\$(cat "$F/anchor_name" 2>/dev/null)" = "\$2" ] && grep -E '^(pass|block) ' "$F/anchor_loaded"
+    elif [ "\$3" = "-F" ]; then
+      [ "\$(cat "$F/anchor_name" 2>/dev/null)" = "\$2" ] && rm -f "$F/anchor_loaded" "$F/anchor_name"
+    fi
+    ;;
 esac
 exit 0
 EOF
 chmod +x "$T/bin/"*
 
 reset_fake() {
-  echo utun5 > "$F/egress"; rm -f "$F/lan_off" "$F/en1_up" "$F/en0_inet" "$F"/gw_*; printf 'utun4\nutun5\n' > "$F/inet"
+  echo utun5 > "$F/egress"; rm -f "$F/lan_off" "$F/en1_up" "$F/en0_inet" "$F/no_apple_anchor" "$F"/gw_* "$F"/mtu_* "$F"/down_* "$F"/linklocal_*; printf 'utun4\nutun5\n' > "$F/inet"
   echo 0 > "$F/net.inet.ip.forwarding"; echo 1 > "$F/net.inet.ip.redirect"
-  : > "$F/calls"; rm -f "$F/main_loaded" "$F/anchor_loaded" "$T/ctl/stop" "$T/ctl/killswitch-off"; touch "$T/ctl/vpn-expected"; echo 192.168.1.115 > "$T/ctl/clients"
+  : > "$F/calls"; rm -f "$F/main_loaded" "$F/anchor_loaded" "$F/anchor_name" "$T/ctl/stop" "$T/ctl/killswitch-off"; touch "$T/ctl/vpn-expected"; echo 192.168.1.115 > "$T/ctl/clients"
 }
 st() { sed -n "s/^$1=//p" "$T/run/status" 2>/dev/null; }
 wait_mode() { local i; for i in $(seq 1 30); do [ "$(st mode)" = "$1" ] && return 0; sleep 0.2; done; return 1; }
@@ -67,8 +94,12 @@ wait_gone() { local i; for i in $(seq 1 40); do kill -0 "$1" 2>/dev/null || retu
 clean_after() {
   check "$1: forwarding restored to 0" '[ "$(cat $F/net.inet.ip.forwarding)" = 0 ]'
   check "$1: redirect restored to 1" '[ "$(cat $F/net.inet.ip.redirect)" = 1 ]'
-  check "$1: anchor flushed (-F all)" 'grep -q "pfctl -a waygate -F all" $F/calls && [ ! -f $F/anchor_loaded ]'
-  check "$1: system /etc/pf.conf reloaded" '[ ! -f $F/main_loaded ]'
+  check "$1: anchor flushed (-F all)" 'grep -q "pfctl -a com.apple/waygate -F all" $F/calls && [ ! -f $F/anchor_loaded ]'
+  if [ -f "$F/no_apple_anchor" ]; then
+    check "$1: fallback system /etc/pf.conf reloaded" '[ ! -f $F/main_loaded ] && grep -q "pfctl -f /etc/pf.conf" $F/calls'
+  else
+    check "$1: main pf ruleset left untouched (no pfctl -f)" '! grep -q "pfctl -f " $F/calls && [ ! -f $F/main_loaded ]'
+  fi
   check "$1: pf token released (-X 4242)" 'grep -q "pfctl -X 4242" $F/calls'
   check "$1: no state files left" '[ ! -e $T/run/state ] && [ ! -e $T/run/token ] && [ ! -e $T/run/pid ] && [ ! -e $T/run/pf.main.conf ]'
   check "$1: status mode=off" '[ "$(st mode)" = off ]'
@@ -80,13 +111,13 @@ reset_fake; sleep 300 >/dev/null 2>&1 & APP=$!
 check "A: mode is vpn" 'wait_mode vpn'
 check "A: forwarding=1, redirect=0" '[ "$(cat $F/net.inet.ip.forwarding)" = 1 ] && [ "$(cat $F/net.inet.ip.redirect)" = 0 ]'
 check "A: NAT on en0 utun4 utun5" '[ "$(st nat_ifs)" = "en0 utun4 utun5" ] && grep -q "nat on utun4" $F/anchor_loaded'
-check "A: main ruleset contains anchor" 'grep -q "nat-anchor \"waygate\"" $T/run/pf.main.conf && grep -q "^anchor \"waygate\"" $T/run/pf.main.conf'
+check "A: uses com.apple/waygate without touching main ruleset" '[ "$(cat $F/anchor_name)" = "com.apple/waygate" ] && ! grep -q "pfctl -f " $F/calls && [ ! -e $T/run/pf.main.conf ]'
 echo en0 > "$F/egress"
 check "A: VPN dropped -> blocked" 'wait_mode blocked'
-check "A: block rule loaded, no NAT" 'grep -q "block drop in quick on en0" $F/anchor_loaded && ! grep -q "^nat" $F/anchor_loaded'
-check "A: client states flushed (pfctl -k)" 'grep -q "pfctl -k 192.168.1.115" $F/calls'
+check "A: block rule loaded (LAN-only inbound), no NAT, forwarding paused" 'grep -q "block drop in quick on en0" $F/anchor_loaded && grep -q "from <dg_lan> to { 192.168.1.115 }" $F/anchor_loaded && ! grep -q "from any to" $F/anchor_loaded && ! grep -q "^nat" $F/anchor_loaded && [ "$(cat $F/net.inet.ip.forwarding)" = 0 ]'
+check "A: client states flushed bidirectionally (pfctl -k)" 'grep -q "pfctl -k 192.168.1.115" $F/calls && grep -q "pfctl -k 0.0.0.0/0 -k 192.168.1.115" $F/calls'
 touch "$T/ctl/killswitch-off"
-check "A: kill-switch off -> direct" 'wait_mode direct'
+check "A: kill-switch off -> direct (forwarding re-enabled)" 'wait_mode direct && [ "$(cat $F/net.inet.ip.forwarding)" = 1 ]'
 check "A: direct: NAT only on en0" 'grep -q "nat on en0" $F/anchor_loaded && ! grep -q utun $F/anchor_loaded'
 rm -f "$T/ctl/killswitch-off"
 check "A: kill-switch on -> blocked" 'wait_mode blocked'
@@ -277,6 +308,36 @@ rules_out="$("$CORE" rules 2>&1)"
 check "V4: rules prints states 1-5 and LAN table" 'echo "$rules_out" | grep -q "STATE 5" && echo "$rules_out" | grep -q "table <dg_lan> const"'
 check "V4: each state passes real pfctl -nf (syntax only)" 'if [ -x /sbin/pfctl ]; then bad=0; for n in 1 2 3 5 6; do echo "$rules_out" | awk -v n=$n "/^### anchor/{c++} c==n" | grep -v "^###" > $T/state.pf; /sbin/pfctl -nf $T/state.pf >/dev/null 2>$T/pfn.err || { bad=1; cat $T/pfn.err >&2; }; done; [ $bad = 0 ]; else true; fi'
 check "V4: rules uses only preview LAN addresses (no external hostnames)" '! echo "$rules_out" | grep -qE "https?://|[a-z0-9-]+\.(com|net|org|io|local)"'
+
+echo "== W: pf hardening (fallback anchor, scrub max-mss, UP/link-local filter, dynamic forwarding)"
+reset_fake; touch "$F/no_apple_anchor"; sleep 300 >/dev/null 2>&1 & APP=$!
+"$CORE" run "$APP" "$T/ctl" & G=$!
+check "W1: missing com.apple/* -> fallback main ruleset with scrub/nat/filter waygate anchor" 'wait_mode vpn && [ "$(cat $F/anchor_name)" = "waygate" ] && grep -q "scrub-anchor \"waygate\"" $T/run/pf.main.conf && grep -q "nat-anchor \"waygate\"" $T/run/pf.main.conf && grep -q "^anchor \"waygate\"" $T/run/pf.main.conf'
+touch "$T/ctl/stop"; check "W1: stop" 'wait_gone $G'; clean_after W1; rm -f "$T/ctl/stop"
+
+reset_fake; echo 1280 > "$F/mtu_utun5"; echo 1420 > "$F/mtu_utun4"; touch "$F/en1_up"; echo 100.64.5.1 > "$F/gw_en1"
+printf '%s\n' 192.168.1.115 '192.168.1.130 via=utun4' '192.168.1.131 via=en1' > "$T/ctl/clients"
+"$CORE" run "$APP" "$T/ctl" & G=$!
+check "W2: scrub max-mss 1240 for follow-Mac (utun5 mtu 1280) and 1380 for via=utun4 (mtu 1420), none for en1 (1500)" 'wait_mode vpn && grep -q "scrub in on en0 inet proto tcp from { 192.168.1.115 } to ! <dg_lan> max-mss 1240" $F/anchor_loaded && grep -q "scrub in on en0 inet proto tcp from { 192.168.1.130 } to ! <dg_lan> max-mss 1380" $F/anchor_loaded && ! grep -q "scrub.*192\.168\.1\.131" $F/anchor_loaded'
+check "W2: anchor with scrub + nat + route-to passes real pfctl -nf" 'if [ -x /sbin/pfctl ]; then /sbin/pfctl -nf $F/anchor_loaded >/dev/null 2>$T/pfn.err || { cat $T/pfn.err >&2; false; }; else true; fi'
+echo 1380 > "$F/mtu_utun5"
+check "W2: live MTU change (1280 -> 1380) updates max-mss to 1340" 'for i in $(seq 1 30); do grep -q "max-mss 1340" $F/anchor_loaded && break; sleep 0.2; done; grep -q "max-mss 1340" $F/anchor_loaded'
+touch "$T/ctl/stop"; check "W2: stop" 'wait_gone $G'; clean_after W2; rm -f "$T/ctl/stop"
+
+reset_fake; touch "$F/down_utun4" "$F/linklocal_utun0"
+"$CORE" run "$APP" "$T/ctl" & G=$!
+check "W3: DOWN and 169.254.* tunnels excluded from NAT" 'wait_mode vpn && [ "$(st nat_ifs)" = "en0 utun5" ] && ! grep -qE "utun4|utun0" $F/anchor_loaded'
+touch "$T/ctl/stop"; check "W3: stop" 'wait_gone $G'; clean_after W3; rm -f "$T/ctl/stop"
+
+reset_fake; : > "$T/ctl/clients"
+"$CORE" run "$APP" "$T/ctl" & G=$!
+check "W4: empty clients -> gateway starts but forwarding stays 0" 'wait_mode vpn && [ "$(cat $F/net.inet.ip.forwarding)" = 0 ]'
+echo 192.168.1.115 > "$T/ctl/clients"
+check "W4: client added -> forwarding turns on to 1" 'for i in $(seq 1 30); do [ "$(cat $F/net.inet.ip.forwarding)" = 1 ] && break; sleep 0.2; done; [ "$(cat $F/net.inet.ip.forwarding)" = 1 ]'
+echo "192.168.1.115 off" > "$T/ctl/clients"
+check "W4: client disabled -> forwarding returns to 0" 'for i in $(seq 1 30); do [ "$(cat $F/net.inet.ip.forwarding)" = 0 ] && break; sleep 0.2; done; [ "$(cat $F/net.inet.ip.forwarding)" = 0 ]'
+touch "$T/ctl/stop"; check "W4: stop" 'wait_gone $G'; clean_after W4; rm -f "$T/ctl/stop"
+kill $APP 2>/dev/null
 
 echo "== L: launch via temporary launchd job (gui/UID domain, mocked pfctl/sysctl)"
 LBL=app.waygate.gateway.test
